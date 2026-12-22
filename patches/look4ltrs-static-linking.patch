@@ -18,7 +18,7 @@
  
  set(RED_HEADER_FILES  
  ${CMAKE_SOURCE_DIR}/src/utility/ILocation.h
-@@ -167,6 +167,8 @@ add_library(repeats STATIC
+@@ -167,5 +167,7 @@ add_library(repeats STATIC
  ${CMAKE_SOURCE_DIR}/src/red/Red.cpp
  )
 +target_link_libraries(nonltr PUBLIC utility exception)

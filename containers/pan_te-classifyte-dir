@@ -1,0 +1,27 @@
+#!/bin/sh
+# pan_te-classifyte-dir — make a writable copy of the ClassifyTE code + models shipped in
+# the image, for Pan_TE --model-dir.
+#
+# ClassifyTE writes its k-mer inputs/outputs and compiles Java classes inside its own
+# directory, so the read-only copy in the image (/opt/ClassifyTE) cannot be used directly,
+# and two concurrent runs must not share one copy.
+#
+# Usage: pan_te-classifyte-dir <dir>
+#   then: Pan_TE ... --model-dir <dir>
+
+set -eu
+
+DEST=${1:?usage: pan_te-classifyte-dir <dir>}
+SRC=${PAN_TE_CLASSIFYTE_TEMPLATE:-/opt/ClassifyTE}
+
+[ -d "$SRC/models" ] || { echo "template not found: $SRC" >&2; exit 1; }
+if [ -e "$DEST/models" ]; then
+  echo "$DEST already contains a ClassifyTE copy; leaving it unchanged"
+  exit 0
+fi
+
+mkdir -p "$DEST"
+cp -R "$SRC/." "$DEST/"
+chmod -R u+w "$DEST"
+echo "ClassifyTE copy ready: $DEST ($(ls "$DEST"/models/*.pkl | wc -l) models)"
+echo "use: Pan_TE ... --model-dir $DEST"
