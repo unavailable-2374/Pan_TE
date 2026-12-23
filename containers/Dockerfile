@@ -115,7 +115,7 @@ RUN cp -r /opt/Pan_TE/submodule/ClassifyTE /opt/ClassifyTE \
  && zip=/opt/Pan_TE/containers/ClassifyTE_Models.zip \
  && if [ ! -s "$zip" ]; then \
       zip=/tmp/ClassifyTE_Models.zip; \
-      gdown --id "${CLASSIFYTE_MODELS_GDRIVE_ID}" -O "$zip"; \
+      gdown "https://drive.google.com/uc?id=${CLASSIFYTE_MODELS_GDRIVE_ID}" -O "$zip"; \
     fi \
  && mkdir -p /tmp/ctm && unzip -q -o "$zip" -d /tmp/ctm \
  && find /tmp/ctm -name '*.pkl' -exec cp {} /opt/ClassifyTE/models/ \; \
