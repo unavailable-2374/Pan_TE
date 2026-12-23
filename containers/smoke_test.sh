@@ -49,6 +49,7 @@ check python-modules    python3 -c 'import Bio, numpy, scipy, psutil; print("bio
 # ClassifyTE env + template
 check ClassifyTE_env    "$CLASSIFYTE_ENV_PREFIX/bin/python" -c 'import sklearn, numpy, pandas, networkx; print("scikit-learn", sklearn.__version__)'
 check ClassifyTE-models sh -c 'n=$(ls /opt/ClassifyTE/models/*.pkl | wc -l); [ "$n" -gt 0 ] && echo "$n models"'
+check ClassifyTE-code   sh -c 'for f in evaluate.py generate_feature_file_parallel.py nodes/tree.txt nodes/node.txt features/KmersFeaturesCollector.java; do test -s "/opt/ClassifyTE/$f" || { echo "missing /opt/ClassifyTE/$f"; exit 1; }; done; echo "code + nodes present"'
 
 # Pipeline entry points
 check Pan_TE-help       sh -c 'Pan_TE --help 2>&1 | grep -m1 -E "Usage|Pan_TE"'
@@ -57,7 +58,8 @@ check Pan_TE-help       sh -c 'Pan_TE --help 2>&1 | grep -m1 -E "Usage|Pan_TE"'
 T=$(mktemp -d)
 awk 'BEGIN { srand(1); print ">chr1"; for (i = 0; i < 20000; i++) { printf "%s", substr("ACGT", int(rand() * 4) + 1, 1); if (i % 60 == 59) print "" } print "" }' > "$T/genome.fa"
 pan_te-classifyte-dir "$T/ClassifyTE" > /dev/null
-check Pan_TE-check-env  sh -c "cd '$T' && Pan_TE --genome genome.fa --out-dir run --model-dir '$T/ClassifyTE' --threads 2 --check-env 2>&1 | tail -3"
+# No pipe here: a pipe would report tail's exit status and hide a failed preflight.
+check Pan_TE-check-env  sh -c "cd '$T' && Pan_TE --genome genome.fa --out-dir run --model-dir '$T/ClassifyTE' --threads 2 --check-env"
 rm -rf "$T"
 
 if [ "$fail" -ne 0 ]; then
