@@ -60,6 +60,26 @@ awk 'BEGIN { srand(1); print ">chr1"; for (i = 0; i < 20000; i++) { printf "%s",
 pan_te-classifyte-dir "$T/ClassifyTE" > /dev/null
 # No pipe here: a pipe would report tail's exit status and hide a failed preflight.
 check Pan_TE-check-env  sh -c "cd '$T' && Pan_TE --genome genome.fa --out-dir run --model-dir '$T/ClassifyTE' --threads 2 --check-env"
+
+# ClassifyTE k-mer step under parallel load: 30 sequences, 8 jobs, every output non-empty.
+# (kanalyze used to share segment files between jobs and silently produce empty or
+# wrong k-mer counts.)
+K=$T/ClassifyTE/features/kanalyze-2.0.0
+mkdir -p "$K/input_data"
+for i in $(seq 1 30); do
+  awk -v s="$i" 'BEGIN { srand(s); print ">s" s; for (j = 0; j < 1500; j++) printf "%s", substr("ACGT", int(rand() * 4) + 1, 1); print "" }' > "$K/input_data/seq$i.fasta"
+done
+ls "$K/input_data" > "$K/code/list.txt"
+kmer_check() {  # kanalyze dir: run 8 parallel jobs, require all 90 outputs non-empty
+  (cd "$1/code" && OMP_NUM_THREADS=8 KANALYZE_JOBS=8 ./runKanalyzer_parallel > /dev/null) || return 1
+  n=0
+  for f in "$1"/output_data/2mer/*.txt "$1"/output_data/3mer/*.txt "$1"/output_data/4mer/*.txt; do
+    [ -s "$f" ] && n=$((n + 1))
+  done
+  echo "$n/90 k-mer outputs non-empty"
+  [ "$n" -eq 90 ]
+}
+check kanalyze-parallel kmer_check "$K"
 rm -rf "$T"
 
 if [ "$fail" -ne 0 ]; then

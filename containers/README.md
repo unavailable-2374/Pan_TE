@@ -41,6 +41,11 @@ writable copy first, one per concurrent run:
 singularity exec pan_te_1.2.0.sif pan_te-classifyte-dir /path/to/ClassifyTE_run1
 ```
 
+ClassifyTE's k-mer step (`features/kanalyze-2.0.0/code/runKanalyzer_parallel`) runs at most
+32 kanalyze jobs at once; set `KANALYZE_MAX_JOBS` to change that. It stops with an error
+listing any sequence whose k-mer counts are missing, instead of letting the classifier run
+on incomplete features.
+
 ## Run
 
 ```sh
