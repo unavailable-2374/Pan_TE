@@ -1,6 +1,7 @@
 #!/bin/sh
-# Build the Pan_TE image on an online machine (HP Z640) and convert it to a
-# Singularity/Apptainer .sif for the offline cluster.
+# Build the Pan_TE image on a machine with internet access and convert it to a
+# Singularity/Apptainer .sif, which then runs without network access (e.g. on an HPC
+# cluster with no outbound connections).
 #
 # Usage: sh containers/build.sh [version]
 #   default version: the VERSION in bin/Pan_TE

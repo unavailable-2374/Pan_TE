@@ -17,7 +17,7 @@ cluster.
 | te-looker | v0.3.0 + `patches/te-looker-0.3.1-memory-and-version.patch` → 0.3.1 | one k-mer buffer: ~56 GB instead of ~110 GB peak for a 3.1 Gb genome |
 | conda packages | resolved at build time | exact list saved as `*.lock.txt` next to the `.sif` |
 
-## Build (online machine, e.g. the HP Z640)
+## Build (on a machine with internet access)
 
 ```sh
 sh containers/build.sh            # -> containers/singularity/pan_te_1.2.0.sif
@@ -48,39 +48,64 @@ on incomplete features.
 
 ## Run
 
+Bind every filesystem that holds your input, output and the ClassifyTE copy (`--bind`):
+
 ```sh
-singularity exec --bind /ngc,/scratch pan_te_1.2.0.sif \
-  Pan_TE --genome genome.fa --threads 32 --model-dir /path/to/ClassifyTE_run1 --out-dir run1
+singularity exec --bind /data pan_te_1.2.0.sif pan_te-classifyte-dir /data/ClassifyTE_run1
+singularity exec --bind /data pan_te_1.2.0.sif \
+  Pan_TE --genome /data/genome.fa --threads 32 --model-dir /data/ClassifyTE_run1 --out-dir /data/run1
 ```
 
-### NGC SLURM nodes (`compute` partition)
+### SLURM example
+
+Replace the `<...>` values with your site's account, partition, image path and the
+filesystems to bind.
 
 ```sh
 #!/bin/sh
-#SBATCH -A gm_kb
-#SBATCH -p compute
+#SBATCH -A <account>
+#SBATCH -p <partition>
 #SBATCH -J pan_te
 #SBATCH -c 64
-#SBATCH --mem=200G                # te-looker alone needs ~56 GB for a 3.1 Gb genome
-#SBATCH --gres=scratch:500        # local scratch, GB
-#SBATCH -t 5-00:00:00
+#SBATCH --mem=600G
+#SBATCH -t 2-00:00:00
 #SBATCH -o logs/%x_%j.out
 
 set -eu
-SIF=/ngc/projects/gm/data/research_projects/HERV-GRAPH/tools/Pan_TE/pan_te_1.2.0.sif
-GENOME=/path/to/genome.fa
-OUT=/path/to/results/$(basename "$GENOME" .fa)
+SIF=<path/to>/pan_te_1.2.0.sif
+BIND=<filesystems holding the data, e.g. /data,/scratch>
+GENOME=<path/to>/genome.fa
+OUT=<path/to>/results/$(basename "$GENOME" .fa)
 
-# /tmp is RAM on these nodes: keep temporary files on local scratch
-export TMPDIR=/scratch/$SLURM_JOB_ID
-export SINGULARITYENV_TMPDIR=$TMPDIR APPTAINERENV_TMPDIR=$TMPDIR
+# Temporary files on node-local disk. On some clusters /tmp is RAM-backed (tmpfs) and
+# counts against the job's memory; point TMPDIR at local scratch there.
+SCR=${SLURM_TMPDIR:-${TMPDIR:-/tmp}}/pan_te_$SLURM_JOB_ID
+mkdir -p "$SCR"
+export TMPDIR=$SCR SINGULARITYENV_TMPDIR=$SCR APPTAINERENV_TMPDIR=$SCR
 
-singularity exec --bind /ngc,/scratch "$SIF" pan_te-classifyte-dir "$TMPDIR/ClassifyTE"
-singularity exec --bind /ngc,/scratch "$SIF" \
-  Pan_TE --genome "$GENOME" --threads "$SLURM_CPUS_PER_TASK" \
-    --model-dir "$TMPDIR/ClassifyTE" --out-dir "$OUT"
+run() { singularity exec --bind "$BIND" "$SIF" "$@"; }
+run pan_te-classifyte-dir "$SCR/ClassifyTE"           # writable copy, one per job
+run Pan_TE --genome "$GENOME" --threads "$SLURM_CPUS_PER_TASK" \
+  --model-dir "$SCR/ClassifyTE" --out-dir "$OUT"
 ```
 
 Pan_TE reads the job's memory limit from `SLURM_MEM_PER_NODE` (passed into the container)
 and stops before te-looker if it is too small. The output directory holds Pan_TE's
-checkpoints, so resubmitting the same job resumes it.
+checkpoints, so resubmitting the same job resumes it; only the unfinished steps run again.
+
+### Resources measured on a human genome
+
+T2T-CHM13 v2.0 (3.1 Gb), `--genome` mode, defaults, one node with 190 cores (AMD EPYC):
+
+| Step | Wall time |
+|---|---|
+| genome processing | 2 min |
+| LTR detection (runs alongside mdl-repeat) | 50 min |
+| mdl-repeat | 2 h 55 min |
+| te-looker | 56 min |
+| combine + classification | 18 min |
+| **total** | **~4 h 25 min** |
+
+Peak memory was ~485 GB (te-looker alone ~57 GB). CPU efficiency over the run was ~9%,
+so several genomes per node with fewer threads each use a large node better than one
+genome with all cores.
