@@ -83,7 +83,7 @@ def create_file_list(kanalyzer_input_destpath, feature_destpath, kanalyzer_destp
     
     return len(files)
 
-def parallel_feature_generation(curr_dir1, output_file, feature_dir):
+def parallel_feature_generation(curr_dir1, output_file, feature_dir, max_jobs=None):
     """Run parallel k-mer feature generation"""
     
     feature_destpath = os.path.join(curr_dir1, feature_dir)
@@ -103,7 +103,13 @@ def parallel_feature_generation(curr_dir1, output_file, feature_dir):
         # Run parallel k-mer analysis
         print("Running parallel k-mer feature extraction...")
         start_time = time.time()
-        result = subprocess.run([parallel_script], check=True, capture_output=True, text=True)
+        # runKanalyzer_parallel caps this (KANALYZE_MAX_JOBS, default 32) and checks
+        # that every sequence got its 2-, 3- and 4-mer output.
+        env = dict(os.environ)
+        if max_jobs:
+            env['KANALYZE_JOBS'] = str(max_jobs)
+        result = subprocess.run([parallel_script], check=True, capture_output=True,
+                                text=True, env=env)
         
         kmer_time = time.time() - start_time
         print(f"K-mer extraction completed in {kmer_time:.2f} seconds")
@@ -113,6 +119,8 @@ def parallel_feature_generation(curr_dir1, output_file, feature_dir):
             
     except subprocess.CalledProcessError as e:
         print(f"Error running parallel k-mer analysis: {e}")
+        if e.stdout:
+            print("K-mer analysis output:", e.stdout)
         if e.stderr:
             print("Error output:", e.stderr)
         raise
@@ -221,7 +229,8 @@ def main():
                                      max_workers=min(32, options.max_jobs))
     
     # Generate features in parallel
-    parallel_feature_generation(curr_dir1, options.output_filename, feature_dir)
+    parallel_feature_generation(curr_dir1, options.output_filename, feature_dir,
+                                max_jobs=options.max_jobs)
     
     total_time = time.time() - start_time
     

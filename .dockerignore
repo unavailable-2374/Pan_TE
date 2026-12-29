@@ -1,0 +1,6 @@
+.git
+**/__pycache__
+**/*.pyc
+containers/singularity
+recipes/local_channel
+recipes/.build_tmp

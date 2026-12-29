@@ -87,7 +87,7 @@ if [ -n "$CLASSIFYTE_DIR" ]; then
     mkdir -p "$CLASSIFYTE_DIR/models"
     local_zip="$CLASSIFYTE_DIR/ClassifyTE_Models.zip"
     log "downloading ClassifyTE models (Google Drive id $CLASSIFYTE_MODELS_GDRIVE_ID)"
-    gdown --id "$CLASSIFYTE_MODELS_GDRIVE_ID" -O "$local_zip" \
+    gdown "https://drive.google.com/uc?id=$CLASSIFYTE_MODELS_GDRIVE_ID" -O "$local_zip" \
         || die "ClassifyTE model download failed (the Google Drive file may require manual download; see the Pan_TE README link)"
 
     log "unzipping models"

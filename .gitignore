@@ -21,3 +21,4 @@ bin/te-seed
 recipes/local_channel/
 recipes/.build_tmp/
 recipes/build_local.log
+containers/singularity/
